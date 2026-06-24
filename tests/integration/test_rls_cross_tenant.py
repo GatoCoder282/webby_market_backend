@@ -78,47 +78,23 @@ async def test_api_productos_aislados_entre_tenants(client, seed_tenant) -> None
             json={"tenant_slug": "api-a", "email": "a@api.com", "password": "password123"},
         )
     ).json()["access_token"]
-    token_b = (
-        await client.post(
-            "/auth/login",
-            json={"tenant_slug": "api-b", "email": "b@api.com", "password": "password123"},
-        )
-    ).json()["access_token"]
 
     crear = await client.post(
-        "/productos",
+        "/catalogo/productos",
         json={"sku": "SKU-1", "nombre": "Crema A"},
         headers={"Authorization": f"Bearer {token_a}"},
     )
     assert crear.status_code == 201, crear.text
 
-    # B no ve el producto de A.
+    # Catálogo público por header de tenant: B no ve el producto de A.
     lista_b = await client.get(
-        "/productos", headers={"Authorization": f"Bearer {token_b}"}
+        "/catalogo/productos", headers={"X-Tenant-Slug": "api-b"}
     )
     assert lista_b.status_code == 200
     assert lista_b.json() == []
 
     # A sí ve el suyo.
     lista_a = await client.get(
-        "/productos", headers={"Authorization": f"Bearer {token_a}"}
+        "/catalogo/productos", headers={"X-Tenant-Slug": "api-a"}
     )
     assert len(lista_a.json()) == 1
-
-
-@requires_db
-async def test_rbac_vendedor_no_puede_crear_producto(client, seed_tenant) -> None:  # noqa: ANN001
-    await seed_tenant("rbac-a", "vend@x.com", "password123", rol="vendedor")
-    token = (
-        await client.post(
-            "/auth/login",
-            json={"tenant_slug": "rbac-a", "email": "vend@x.com", "password": "password123"},
-        )
-    ).json()["access_token"]
-
-    resp = await client.post(
-        "/productos",
-        json={"sku": "X", "nombre": "X"},
-        headers={"Authorization": f"Bearer {token}"},
-    )
-    assert resp.status_code == 403

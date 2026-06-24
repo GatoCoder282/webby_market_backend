@@ -22,6 +22,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from decimal import Decimal
+
+from src.modules.catalogo.domain.entities import Producto
+from src.modules.inventario.application.services import InventarioService
+from src.modules.organizacion.domain.entities import Almacen, Sucursal
+from src.modules.precios.domain.entities import ListaDePrecios, Precio
 from src.modules.tenants.domain.entities import Tenant
 from src.modules.usuarios.domain.entities import Rol, Usuario, UsuarioRol
 from src.shared.infrastructure.persistence.unit_of_work import SqlAlchemyUnitOfWork
@@ -134,3 +140,52 @@ async def client(test_session_factory):  # noqa: ANN001, ANN201
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
     app.dependency_overrides.clear()
+
+
+@pytest_asyncio.fixture
+async def preparar(test_session_factory):  # noqa: ANN001, ANN201
+    """Helper: crea (lista default + almacén + producto + precio + stock) para un tenant."""
+    service = InventarioService()
+
+    async def _crear(
+        tenant_id, *, sku: str, nombre: str, precio: float, stock: int
+    ) -> dict:
+        async with SqlAlchemyUnitOfWork(test_session_factory) as uow:
+            await uow.set_tenant(tenant_id)
+            lista = await uow.precios.get_default_lista()
+            if lista is None:
+                lista = ListaDePrecios(
+                    tenant_id=tenant_id, nombre="Precio Público", es_default=True
+                )
+                await uow.precios.add_lista(lista)
+            almacen = await uow.almacenes.get_principal()
+            if almacen is None:
+                sucursal = Sucursal(
+                    tenant_id=tenant_id, nombre="Sucursal", es_principal=True
+                )
+                await uow.sucursales.add(sucursal)
+                almacen = Almacen(
+                    tenant_id=tenant_id, sucursal_id=sucursal.id, nombre="Almacén"
+                )
+                await uow.almacenes.add(almacen)
+            producto = Producto(
+                tenant_id=tenant_id, sku=sku, nombre=nombre, slug=sku.lower()
+            )
+            await uow.productos.add(producto)
+            await uow.precios.upsert_precio(Precio(
+                tenant_id=tenant_id, producto_id=producto.id,
+                lista_precios_id=lista.id, precio=Decimal(str(precio)),
+            ))
+            if stock:
+                await service.entrada(
+                    uow, tenant_id=tenant_id, producto_id=producto.id,
+                    almacen_id=almacen.id, cantidad=stock,
+                )
+            await uow.commit()
+            return {
+                "producto_id": producto.id,
+                "lista_id": lista.id,
+                "almacen_id": almacen.id,
+            }
+
+    return _crear

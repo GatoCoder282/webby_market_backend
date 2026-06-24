@@ -27,6 +27,11 @@ from src.shared.infrastructure.persistence.base_model import Base  # noqa: E402
 import src.modules.tenants.infrastructure.models  # noqa: E402,F401
 import src.modules.usuarios.infrastructure.models  # noqa: E402,F401
 import src.modules.catalogo.infrastructure.models  # noqa: E402,F401
+import src.modules.organizacion.infrastructure.models  # noqa: E402,F401
+import src.modules.precios.infrastructure.models  # noqa: E402,F401
+import src.modules.inventario.infrastructure.models  # noqa: E402,F401
+import src.modules.crm.infrastructure.models  # noqa: E402,F401
+import src.modules.pedidos.infrastructure.models  # noqa: E402,F401
 
 config = context.config
 

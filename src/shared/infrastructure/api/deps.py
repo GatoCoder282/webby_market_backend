@@ -23,6 +23,43 @@ from src.modules.catalogo.application.use_cases import (
     ProductoUseCases,
     ProductoVarianteUseCases,
 )
+from src.modules.crm.application.use_cases import (
+    AsignarListaDePreciosUseCase,
+    ContactoUseCases,
+    CrearClienteUseCase,
+    DesactivarClienteUseCase,
+    DireccionUseCases,
+    EditarClienteUseCase,
+    ImportarClientesDesdeExcelUseCase,
+    ListarClientesUseCase,
+    ObtenerClienteUseCase,
+    SegmentoUseCases,
+)
+from src.modules.inventario.application.services import InventarioService
+from src.modules.inventario.application.use_cases import (
+    AjustarStockUseCase,
+    ListarMovimientosUseCase,
+    ObtenerStockUseCase,
+    ProductosConStockBajoUseCase,
+    RegistrarEntradaUseCase,
+)
+from src.modules.pedidos.application.use_cases import (
+    CambiarEstadoPedidoUseCase,
+    CancelarPedidoUseCase,
+    ConfirmarVentaUseCase,
+    CrearPedidoUseCase,
+    GenerarMensajeWhatsAppUseCase,
+    ListarPedidosUseCase,
+    ObtenerPedidoUseCase,
+    RegistrarVentaPresencialUseCase,
+    ReOrdenarUseCase,
+)
+from src.modules.precios.application.use_cases import (
+    ListaDePreciosUseCases,
+    ObtenerPrecioParaClienteUseCase,
+    PrecioUseCases,
+)
+from src.modules.precios.infrastructure.strategies import PrecioResolverSQL
 from src.modules.tenants.application.use_cases import ObtenerTenantUseCase
 from src.modules.usuarios.application.use_cases import (
     CambiarPasswordUseCase,
@@ -218,3 +255,190 @@ def require_roles(*roles_permitidos: str):
 
 require_staff = require_roles("admin", "vendedor")
 require_admin = require_roles("admin")
+
+
+# ─── Servicios stateless de Parte 2 ───
+_inventario_service = InventarioService()
+
+
+def get_inventario_service() -> InventarioService:
+    return _inventario_service
+
+
+def get_precio_resolver(uow: SqlAlchemyUnitOfWork = Depends(get_uow)) -> PrecioResolverSQL:
+    return PrecioResolverSQL(uow)
+
+
+# ─── Precios ───
+def get_lista_precios_use_cases(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> ListaDePreciosUseCases:
+    return ListaDePreciosUseCases(uow)
+
+
+def get_precio_use_cases(uow: SqlAlchemyUnitOfWork = Depends(get_uow)) -> PrecioUseCases:
+    return PrecioUseCases(uow)
+
+
+def get_obtener_precio_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+    resolver: PrecioResolverSQL = Depends(get_precio_resolver),
+) -> ObtenerPrecioParaClienteUseCase:
+    return ObtenerPrecioParaClienteUseCase(uow, resolver)
+
+
+# ─── Inventario ───
+def get_ajustar_stock_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+    service: InventarioService = Depends(get_inventario_service),
+) -> AjustarStockUseCase:
+    return AjustarStockUseCase(uow, service)
+
+
+def get_registrar_entrada_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+    service: InventarioService = Depends(get_inventario_service),
+) -> RegistrarEntradaUseCase:
+    return RegistrarEntradaUseCase(uow, service)
+
+
+def get_obtener_stock_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> ObtenerStockUseCase:
+    return ObtenerStockUseCase(uow)
+
+
+def get_listar_movimientos_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> ListarMovimientosUseCase:
+    return ListarMovimientosUseCase(uow)
+
+
+def get_stock_bajo_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> ProductosConStockBajoUseCase:
+    return ProductosConStockBajoUseCase(uow)
+
+
+# ─── CRM ───
+def get_crear_cliente_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> CrearClienteUseCase:
+    return CrearClienteUseCase(uow)
+
+
+def get_obtener_cliente_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> ObtenerClienteUseCase:
+    return ObtenerClienteUseCase(uow)
+
+
+def get_listar_clientes_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> ListarClientesUseCase:
+    return ListarClientesUseCase(uow)
+
+
+def get_asignar_lista_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> AsignarListaDePreciosUseCase:
+    return AsignarListaDePreciosUseCase(uow)
+
+
+def get_editar_cliente_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> EditarClienteUseCase:
+    return EditarClienteUseCase(uow)
+
+
+def get_desactivar_cliente_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> DesactivarClienteUseCase:
+    return DesactivarClienteUseCase(uow)
+
+
+def get_direccion_use_cases(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> DireccionUseCases:
+    return DireccionUseCases(uow)
+
+
+def get_contacto_use_cases(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> ContactoUseCases:
+    return ContactoUseCases(uow)
+
+
+def get_segmento_use_cases(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> SegmentoUseCases:
+    return SegmentoUseCases(uow)
+
+
+def get_importar_excel_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> ImportarClientesDesdeExcelUseCase:
+    return ImportarClientesDesdeExcelUseCase(uow)
+
+
+# ─── Pedidos ───
+def get_crear_pedido_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+    resolver: PrecioResolverSQL = Depends(get_precio_resolver),
+    service: InventarioService = Depends(get_inventario_service),
+) -> CrearPedidoUseCase:
+    return CrearPedidoUseCase(uow, resolver, service)
+
+
+def get_confirmar_venta_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+    service: InventarioService = Depends(get_inventario_service),
+) -> ConfirmarVentaUseCase:
+    return ConfirmarVentaUseCase(uow, service)
+
+
+def get_cancelar_pedido_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+    service: InventarioService = Depends(get_inventario_service),
+) -> CancelarPedidoUseCase:
+    return CancelarPedidoUseCase(uow, service)
+
+
+def get_cambiar_estado_pedido_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> CambiarEstadoPedidoUseCase:
+    return CambiarEstadoPedidoUseCase(uow)
+
+
+def get_registrar_venta_presencial_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+    resolver: PrecioResolverSQL = Depends(get_precio_resolver),
+    service: InventarioService = Depends(get_inventario_service),
+) -> RegistrarVentaPresencialUseCase:
+    return RegistrarVentaPresencialUseCase(uow, resolver, service)
+
+
+def get_obtener_pedido_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> ObtenerPedidoUseCase:
+    return ObtenerPedidoUseCase(uow)
+
+
+def get_listar_pedidos_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> ListarPedidosUseCase:
+    return ListarPedidosUseCase(uow)
+
+
+def get_generar_whatsapp_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> GenerarMensajeWhatsAppUseCase:
+    return GenerarMensajeWhatsAppUseCase(uow)
+
+
+def get_reordenar_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+    resolver: PrecioResolverSQL = Depends(get_precio_resolver),
+    service: InventarioService = Depends(get_inventario_service),
+) -> ReOrdenarUseCase:
+    return ReOrdenarUseCase(uow, resolver, service)

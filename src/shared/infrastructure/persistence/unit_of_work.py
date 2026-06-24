@@ -1,16 +1,14 @@
 """Unit of Work concreto sobre SQLAlchemy async (capa infrastructure).
 
-Agrupa operaciones en una sola transacción y expone los repositorios ligados a la
-misma sesión. `set_tenant` fija el tenant para que apliquen las políticas RLS y, a
-la vez, lo guarda en session.info para el filtro de aplicación de los repos.
+Agrupa operaciones en una sola transacción y expone los repositorios de TODOS los
+módulos ligados a la misma sesión. `set_tenant` fija el tenant para que apliquen
+las políticas RLS y lo guarda en session.info para el filtro de aplicación.
 
 Patrón de uso (en cada use case):
     async with uow:
         await uow.set_tenant(tenant_id)
         ...                       # operaciones
         await uow.commit()        # commit ÚNICO al final
-Tras el commit la variable RLS (transaccional) se descarta: construir los DTOs de
-respuesta a partir de las entidades en memoria, no con nuevas queries post-commit.
 """
 
 from __future__ import annotations
@@ -20,7 +18,25 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.config.database import set_tenant_guc
-from src.modules.catalogo.infrastructure.repository import ProductoRepositorySQLAlchemy
+from src.modules.catalogo.infrastructure.repository import (
+    CategoriaRepositorySQLAlchemy,
+    EtiquetaRepositorySQLAlchemy,
+    MarcaRepositorySQLAlchemy,
+    ProductoRepositorySQLAlchemy,
+)
+from src.modules.crm.infrastructure.repository import (
+    ClienteRepositorySQLAlchemy,
+    SegmentoRepositorySQLAlchemy,
+)
+from src.modules.inventario.infrastructure.repository import (
+    InventarioRepositorySQLAlchemy,
+)
+from src.modules.organizacion.infrastructure.repositories import (
+    AlmacenRepositorySQLAlchemy,
+    SucursalRepositorySQLAlchemy,
+)
+from src.modules.pedidos.infrastructure.repository import PedidoRepositorySQLAlchemy
+from src.modules.precios.infrastructure.repository import PreciosRepositorySQLAlchemy
 from src.modules.tenants.infrastructure.repository import TenantRepositorySQLAlchemy
 from src.modules.usuarios.infrastructure.repositories import (
     RolRepositorySQLAlchemy,
@@ -37,12 +53,24 @@ class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
 
     async def __aenter__(self) -> "SqlAlchemyUnitOfWork":
         self.session = self._session_factory()
-        # Repositorios de todos los módulos, ligados a esta sesión/transacción.
+        # Núcleo (Parte 1)
         self.tenants = TenantRepositorySQLAlchemy(self.session)
         self.usuarios = UsuarioRepositorySQLAlchemy(self.session)
         self.roles = RolRepositorySQLAlchemy(self.session)
         self.sesiones = SesionRepositorySQLAlchemy(self.session)
+        # Catálogo
         self.productos = ProductoRepositorySQLAlchemy(self.session)
+        self.categorias = CategoriaRepositorySQLAlchemy(self.session)
+        self.marcas = MarcaRepositorySQLAlchemy(self.session)
+        self.etiquetas = EtiquetaRepositorySQLAlchemy(self.session)
+        # Precios / inventario / organizacion / crm / pedidos (Parte 2)
+        self.precios = PreciosRepositorySQLAlchemy(self.session)
+        self.inventario = InventarioRepositorySQLAlchemy(self.session)
+        self.sucursales = SucursalRepositorySQLAlchemy(self.session)
+        self.almacenes = AlmacenRepositorySQLAlchemy(self.session)
+        self.clientes = ClienteRepositorySQLAlchemy(self.session)
+        self.segmentos = SegmentoRepositorySQLAlchemy(self.session)
+        self.pedidos = PedidoRepositorySQLAlchemy(self.session)
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> None:

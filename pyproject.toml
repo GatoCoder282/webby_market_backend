@@ -1,0 +1,45 @@
+[project]
+name = "webby-backend"
+version = "0.1.0"
+description = "Backend del núcleo de WEBBY — plataforma SaaS multi-tenant (tenant piloto: Piel Radiante BO)"
+authors = [{ name = "Diego Valdez", email = "diegomvaldez19@gmail.com" }]
+readme = "README.md"
+requires-python = ">=3.12,<4.0"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sqlalchemy[asyncio]>=2.0.30",
+    "asyncpg>=0.29",
+    "alembic>=1.13",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "python-dotenv>=1.0",
+    # Hashing: bcrypt vía passlib (exigido por la spec). passlib 1.7.4 (sin
+    # mantenimiento activo) es incompatible con bcrypt >= 4.1 (eliminó __about__ y
+    # lanza error con claves > 72 bytes en su probe interno). Por eso fijamos bcrypt
+    # al rango compatible. Las wheels abi3 cubren Python 3.12 sin compilar.
+    # NOTA: evaluar migrar a bcrypt directo o argon2 en Parte 2/3.
+    "passlib[bcrypt]>=1.7.4",
+    "bcrypt>=4.0.1,<4.1",
+    "pyjwt>=2.8",
+    "authlib>=1.3",
+    "httpx>=0.27",
+    "python-multipart>=0.0.9",
+    "openpyxl (>=3.1.5,<4.0.0)",
+]
+
+[tool.poetry]
+package-mode = false
+
+[tool.poetry.group.dev.dependencies]
+pytest = ">=8.0"
+pytest-asyncio = ">=0.23"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"

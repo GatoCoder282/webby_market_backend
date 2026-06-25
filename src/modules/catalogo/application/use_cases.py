@@ -345,6 +345,8 @@ class CategoriaUseCases:
     ) -> CategoriaDTO:
         async with self._uow as uow:
             await uow.set_tenant(tenant_id)
+            if parent_id is not None and await uow.categorias.get_by_id(parent_id) is None:
+                raise NotFoundError("La categoría madre (parent_id) no existe.")
             slug_final = (
                 slug.strip() if slug
                 else await _slug_unico(uow.categorias.get_by_slug, _slugify(nombre))

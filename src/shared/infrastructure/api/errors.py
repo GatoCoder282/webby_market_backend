@@ -10,6 +10,7 @@ import logging
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 
 from src.shared.domain.exceptions import (
     AuthenticationError,
@@ -53,4 +54,18 @@ def register_exception_handlers(app: FastAPI) -> None:
             status_code=status_code,
             content={"error": exc.code, "detail": exc.message},
             headers=headers,
+        )
+
+    @app.exception_handler(IntegrityError)
+    async def _handle_integrity_error(_: Request, exc: IntegrityError) -> JSONResponse:
+        # Red de seguridad: una violación de integridad de la DB (FK inexistente,
+        # valor duplicado, etc.) que no se validó antes → 409 limpio, no un 500.
+        logger.warning("IntegrityError no anticipado: %s", exc.orig)
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": "integrity_error",
+                "detail": "La operación viola una restricción de integridad "
+                "(referencia inexistente o valor duplicado).",
+            },
         )

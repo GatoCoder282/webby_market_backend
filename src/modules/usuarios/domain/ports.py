@@ -26,6 +26,9 @@ class UsuarioRepository(ABC):
     @abstractmethod
     async def update(self, usuario: Usuario) -> None: ...
 
+    @abstractmethod
+    async def listar(self) -> list[Usuario]: ...
+
 
 class RolRepository(ABC):
     @abstractmethod

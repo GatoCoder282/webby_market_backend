@@ -21,6 +21,7 @@ from src.shared.infrastructure.api.deps import (
     Principal,
     get_cambiar_password_use_case,
     get_current_principal,
+    get_listar_usuarios_use_case,
     get_login_use_case,
     get_logout_use_case,
     get_refresh_use_case,
@@ -99,6 +100,22 @@ async def cambiar_password(
         password_actual=payload.password_actual,
         password_nuevo=payload.password_nuevo,
     )
+
+
+@router.get("/usuarios", response_model=list[UsuarioResponse], tags=["usuarios"])
+async def listar_usuarios(
+    principal: Principal = Depends(require_admin),
+    use_case=Depends(get_listar_usuarios_use_case),
+) -> list[UsuarioResponse]:
+    usuarios = await use_case.execute(tenant_id=principal.tenant_id)
+    return [
+        UsuarioResponse(
+            id=u.id, email=u.email, nombre=u.nombre, apellido=u.apellido,
+            activo=u.activo, must_change_password=u.must_change_password,
+            roles=list(u.roles),
+        )
+        for u in usuarios
+    ]
 
 
 @router.post(

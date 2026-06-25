@@ -63,6 +63,7 @@ from src.modules.precios.infrastructure.strategies import PrecioResolverSQL
 from src.modules.tenants.application.use_cases import ObtenerTenantUseCase
 from src.modules.usuarios.application.use_cases import (
     CambiarPasswordUseCase,
+    ListarUsuariosUseCase,
     LoginUseCase,
     LogoutUseCase,
     RefreshTokenUseCase,
@@ -124,6 +125,12 @@ def get_registrar_usuario_use_case(
     hasher: PasswordHasher = Depends(get_password_hasher),
 ) -> RegistrarUsuarioUseCase:
     return RegistrarUsuarioUseCase(uow, hasher)
+
+
+def get_listar_usuarios_use_case(
+    uow: SqlAlchemyUnitOfWork = Depends(get_uow),
+) -> ListarUsuariosUseCase:
+    return ListarUsuariosUseCase(uow)
 
 
 def get_cambiar_password_use_case(

@@ -30,6 +30,27 @@ def _ahora() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class ListarUsuariosUseCase:
+    """Lista los usuarios (staff) del tenant con sus roles. Acción de admin."""
+
+    def __init__(self, uow: AuthUnitOfWork) -> None:
+        self._uow = uow
+
+    async def execute(self, *, tenant_id: UUID) -> list[UsuarioDTO]:
+        async with self._uow as uow:
+            await uow.set_tenant(tenant_id)
+            usuarios = await uow.usuarios.listar()
+            resultado: list[UsuarioDTO] = []
+            for u in usuarios:
+                roles = tuple(await uow.roles.nombres_de_roles_de_usuario(u.id))
+                resultado.append(UsuarioDTO(
+                    id=u.id, email=u.email, nombre=u.nombre, apellido=u.apellido,
+                    activo=u.activo, must_change_password=u.must_change_password,
+                    roles=roles,
+                ))
+            return resultado
+
+
 class RegistrarUsuarioUseCase:
     """Alta de un usuario de staff dentro del tenant actual (acción de admin)."""
 

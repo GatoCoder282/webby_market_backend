@@ -107,6 +107,16 @@ class UsuarioRepositorySQLAlchemy(SQLAlchemyRepository, UsuarioRepository):
         )
         await self._session.flush()
 
+    async def listar(self) -> list[Usuario]:
+        stmt = select(UsuarioModel)
+        if self._tenant_id is not None:
+            stmt = stmt.where(UsuarioModel.tenant_id == self._tenant_id)
+        stmt = stmt.order_by(UsuarioModel.creado_en.desc())
+        return [
+            _usuario_to_entity(m)
+            for m in (await self._session.execute(stmt)).scalars()
+        ]
+
 
 class RolRepositorySQLAlchemy(SQLAlchemyRepository, RolRepository):
     async def add(self, rol: Rol) -> None:

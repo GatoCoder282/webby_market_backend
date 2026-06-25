@@ -12,9 +12,9 @@ NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 
 # ─── Producto ───
 class CrearProductoRequest(BaseModel):
+    # El slug NO se pide: se genera automáticamente desde el nombre (único por tenant).
     sku: NonEmptyStr
     nombre: NonEmptyStr
-    slug: str | None = None
     descripcion: str | None = None
     descripcion_corta: str | None = None
     categoria_id: UUID | None = None
@@ -110,8 +110,8 @@ class AgregarRelacionRequest(BaseModel):
 
 # ─── Categoría / marca / etiqueta ───
 class CrearCategoriaRequest(BaseModel):
+    # parent_id: categoría madre (para subcategorías). Dejar null si es raíz.
     nombre: NonEmptyStr
-    slug: str | None = None
     parent_id: UUID | None = None
     descripcion: str | None = None
     orden: int = 0
@@ -128,7 +128,6 @@ class CategoriaResponse(BaseModel):
 
 class CrearMarcaRequest(BaseModel):
     nombre: NonEmptyStr
-    slug: str | None = None
 
 
 class MarcaResponse(BaseModel):
@@ -140,4 +139,3 @@ class MarcaResponse(BaseModel):
 
 class CrearEtiquetaRequest(BaseModel):
     nombre: NonEmptyStr
-    slug: str | None = None

@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.shared.infrastructure.persistence.base_model import (
+    AuditMixin,
     Base,
     TenantMixin,
     UUIDPKMixin,
@@ -38,7 +39,7 @@ class TenantModel(UUIDPKMixin, Base):
     )
 
 
-class TenantModuloModel(UUIDPKMixin, TenantMixin, Base):
+class TenantModuloModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "tenant_modulos"
 
     modulo: Mapped[str] = mapped_column(String, nullable=False)

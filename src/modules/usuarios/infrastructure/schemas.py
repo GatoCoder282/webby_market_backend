@@ -35,12 +35,29 @@ class CambiarPasswordRequest(BaseModel):
     password_nuevo: str
 
 
+class ForgotPasswordRequest(BaseModel):
+    tenant_slug: str = Field(examples=["piel-radiante-bo"])
+    email: str
+
+
+class ResetPasswordRequest(BaseModel):
+    tenant_slug: str
+    token: str
+    password_nuevo: str
+
+
 class CrearUsuarioRequest(BaseModel):
     email: str
     password: str
     nombre: str
     apellido: str | None = None
     rol_nombre: str = "vendedor"
+
+
+class AsignarRolesRequest(BaseModel):
+    """Reemplaza los roles del usuario. Normalmente uno (ej: ['vendedor'])."""
+
+    roles: list[str] = Field(min_length=1, examples=[["vendedor"]])
 
 
 class UsuarioResponse(BaseModel):

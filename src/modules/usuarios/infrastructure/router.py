@@ -6,19 +6,25 @@ La lógica de negocio vive en application/domain.
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Request, status
 
 from src.modules.usuarios.infrastructure.schemas import (
+    AsignarRolesRequest,
     CambiarPasswordRequest,
     CrearUsuarioRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     MeResponse,
     RefreshRequest,
+    ResetPasswordRequest,
     TokenResponse,
     UsuarioResponse,
 )
 from src.shared.infrastructure.api.deps import (
     Principal,
+    get_asignar_roles_use_case,
     get_cambiar_password_use_case,
     get_current_principal,
     get_listar_usuarios_use_case,
@@ -26,13 +32,17 @@ from src.shared.infrastructure.api.deps import (
     get_logout_use_case,
     get_refresh_use_case,
     get_registrar_usuario_use_case,
+    get_reset_password_use_case,
+    get_solicitar_reset_use_case,
     require_admin,
 )
+from src.shared.infrastructure.api.rate_limit import AUTH_RATE_LIMIT, limiter
 
 router = APIRouter()
 
 
 @router.post("/auth/login", response_model=TokenResponse, tags=["auth"])
+@limiter.limit(AUTH_RATE_LIMIT)
 async def login(
     payload: LoginRequest,
     request: Request,
@@ -102,6 +112,37 @@ async def cambiar_password(
     )
 
 
+@router.post(
+    "/auth/forgot-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["auth"],
+    summary="Solicita el email de recuperación de contraseña (staff)",
+)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    use_case=Depends(get_solicitar_reset_use_case),
+) -> None:
+    # Responde 204 siempre (no revela si el email existe).
+    await use_case.execute(tenant_slug=payload.tenant_slug, email=payload.email)
+
+
+@router.post(
+    "/auth/reset-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["auth"],
+    summary="Restablece la contraseña con el token recibido por email",
+)
+async def reset_password(
+    payload: ResetPasswordRequest,
+    use_case=Depends(get_reset_password_use_case),
+) -> None:
+    await use_case.execute(
+        tenant_slug=payload.tenant_slug,
+        token=payload.token,
+        password_nuevo=payload.password_nuevo,
+    )
+
+
 @router.get("/usuarios", response_model=list[UsuarioResponse], tags=["usuarios"])
 async def listar_usuarios(
     principal: Principal = Depends(require_admin),
@@ -137,6 +178,31 @@ async def crear_usuario(
         apellido=payload.apellido,
         rol_nombre=payload.rol_nombre,
         creado_por=principal.usuario_id,
+    )
+    return UsuarioResponse(
+        id=dto.id,
+        email=dto.email,
+        nombre=dto.nombre,
+        apellido=dto.apellido,
+        activo=dto.activo,
+        must_change_password=dto.must_change_password,
+        roles=list(dto.roles),
+    )
+
+
+@router.put(
+    "/usuarios/{usuario_id}/roles",
+    response_model=UsuarioResponse,
+    tags=["usuarios"],
+)
+async def asignar_roles(
+    usuario_id: UUID,
+    payload: AsignarRolesRequest,
+    principal: Principal = Depends(require_admin),
+    use_case=Depends(get_asignar_roles_use_case),
+) -> UsuarioResponse:
+    dto = await use_case.execute(
+        tenant_id=principal.tenant_id, usuario_id=usuario_id, roles=payload.roles
     )
     return UsuarioResponse(
         id=dto.id,

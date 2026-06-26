@@ -33,6 +33,7 @@ from src.shared.infrastructure.api.deps import (
     get_obtener_pedido_use_case,
     get_registrar_venta_presencial_use_case,
     get_reordenar_use_case,
+    require_admin,
     require_staff,
 )
 
@@ -149,7 +150,7 @@ async def confirmar_venta(
 async def cancelar_pedido(
     pedido_id: UUID,
     payload: CancelarRequest,
-    principal: Principal = Depends(require_staff),
+    principal: Principal = Depends(require_admin),  # matriz de roles: cancelar = solo admin
     uc=Depends(get_cancelar_pedido_use_case),
 ) -> PedidoDetalleResponse:
     dto = await uc.execute(

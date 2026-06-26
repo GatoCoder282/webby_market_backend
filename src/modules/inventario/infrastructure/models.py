@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, Integer, String, UniqueConstraint, func
+from sqlalchemy import Integer, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.shared.infrastructure.persistence.base_model import (
+    AuditMixin,
     Base,
     TenantMixin,
     UUIDPKMixin,
 )
 
 
-class InventarioModel(UUIDPKMixin, TenantMixin, Base):
+class InventarioModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "inventario"
 
     producto_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
@@ -37,7 +37,7 @@ class InventarioModel(UUIDPKMixin, TenantMixin, Base):
     )
 
 
-class MovimientoInventarioModel(UUIDPKMixin, TenantMixin, Base):
+class MovimientoInventarioModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "movimientos_inventario"
 
     producto_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
@@ -51,6 +51,3 @@ class MovimientoInventarioModel(UUIDPKMixin, TenantMixin, Base):
     referencia_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
     motivo: Mapped[str | None] = mapped_column(String, nullable=True)
     usuario_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
-    creado_en: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )

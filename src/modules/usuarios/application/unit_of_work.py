@@ -12,6 +12,7 @@ from uuid import UUID
 
 from src.modules.tenants.domain.ports import TenantRepository
 from src.modules.usuarios.domain.ports import (
+    PasswordResetTokenRepository,
     RolRepository,
     SesionRepository,
     UsuarioRepository,
@@ -23,6 +24,7 @@ class AuthUnitOfWork(Protocol):
     usuarios: UsuarioRepository
     roles: RolRepository
     sesiones: SesionRepository
+    password_reset_tokens: PasswordResetTokenRepository
 
     async def commit(self) -> None: ...
     async def rollback(self) -> None: ...

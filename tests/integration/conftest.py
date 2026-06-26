@@ -51,6 +51,9 @@ _ALL_TABLES = (
     "categorias",
     "marcas",
     "tenants",
+    # Tablas GLOBALES (sin tenant_id): el CASCADE de tenants NO las alcanza, así que
+    # se truncan explícitamente para aislar los tests de e-commerce.
+    "cuentas_clientes_web",
 )
 
 

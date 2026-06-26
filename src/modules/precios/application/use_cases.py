@@ -12,6 +12,22 @@ from src.modules.precios.domain.entities import ListaDePrecios, Precio
 from src.shared.domain.exceptions import NotFoundError, ValidationError
 from src.shared.domain.ports.precio_strategy import PrecioResolver
 
+_TIPOS_CLIENTE_LISTA = ("publico", "profesional")
+
+
+def _validar_tipo_cliente(tipo: str | None) -> str | None:
+    """Normaliza y valida el tipo de cliente de una lista (publico|profesional|None)."""
+    if tipo is None:
+        return None
+    t = tipo.strip().lower()
+    if t == "":
+        return None
+    if t not in _TIPOS_CLIENTE_LISTA:
+        raise ValidationError(
+            f"tipo_cliente inválido: {tipo!r}. Use 'publico' o 'profesional'."
+        )
+    return t
+
 
 class ListaDePreciosUseCases:
     def __init__(self, uow: PreciosUnitOfWork) -> None:
@@ -23,15 +39,17 @@ class ListaDePreciosUseCases:
         tenant_id: UUID,
         nombre: str,
         es_default: bool = False,
+        tipo_cliente: str | None = None,
         moneda: str = "BOB",
     ) -> ListaDePreciosDTO:
+        tipo_cliente = _validar_tipo_cliente(tipo_cliente)
         async with self._uow as uow:
             await uow.set_tenant(tenant_id)
             if es_default:
                 await uow.precios.unset_default_listas()  # invariante: una sola default
             lista = ListaDePrecios(
                 tenant_id=tenant_id, nombre=nombre.strip(),
-                es_default=es_default, moneda=moneda,
+                es_default=es_default, tipo_cliente=tipo_cliente, moneda=moneda,
             )
             await uow.precios.add_lista(lista)
             await uow.commit()
@@ -44,6 +62,7 @@ class ListaDePreciosUseCases:
         lista_id: UUID,
         nombre: str | None = None,
         es_default: bool | None = None,
+        tipo_cliente: str | None = None,
         activa: bool | None = None,
     ) -> ListaDePreciosDTO:
         async with self._uow as uow:
@@ -53,6 +72,8 @@ class ListaDePreciosUseCases:
                 raise NotFoundError("Lista de precios no encontrada.")
             if nombre is not None:
                 lista.nombre = nombre.strip()
+            if tipo_cliente is not None:
+                lista.tipo_cliente = _validar_tipo_cliente(tipo_cliente)
             if activa is not None:
                 lista.activa = activa
             if es_default is not None:

@@ -10,7 +10,13 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from uuid import UUID
 
-from src.modules.usuarios.domain.entities import Rol, Sesion, Usuario, UsuarioRol
+from src.modules.usuarios.domain.entities import (
+    PasswordResetToken,
+    Rol,
+    Sesion,
+    Usuario,
+    UsuarioRol,
+)
 
 
 class UsuarioRepository(ABC):
@@ -41,6 +47,12 @@ class RolRepository(ABC):
     async def asignar_a_usuario(self, usuario_rol: UsuarioRol) -> None: ...
 
     @abstractmethod
+    async def reemplazar_roles_de_usuario(
+        self, usuario_id: UUID, rol_ids: list[UUID]
+    ) -> None:
+        """Reemplaza por completo los roles del usuario (PUT /usuarios/{id}/roles)."""
+
+    @abstractmethod
     async def nombres_de_roles_de_usuario(self, usuario_id: UUID) -> list[str]: ...
 
 
@@ -57,3 +69,14 @@ class SesionRepository(ABC):
     @abstractmethod
     async def revocar_todas_de_usuario(self, usuario_id: UUID) -> None:
         """Revoca todas las sesiones activas del usuario (logout)."""
+
+
+class PasswordResetTokenRepository(ABC):
+    @abstractmethod
+    async def add(self, token: PasswordResetToken) -> None: ...
+
+    @abstractmethod
+    async def get_by_hash(self, token_hash: str) -> PasswordResetToken | None: ...
+
+    @abstractmethod
+    async def marcar_usado(self, token_id: UUID) -> None: ...

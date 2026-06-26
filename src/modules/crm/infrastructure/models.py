@@ -1,28 +1,24 @@
-"""Modelos SQLAlchemy del módulo CRM (capa infrastructure).
-
-Bloque A: ClienteModel. Las tablas de direcciones/contactos/segmentos se crean en
-la migración 0002 y sus modelos se agregan en el Bloque B.
-"""
+"""Modelos SQLAlchemy del módulo CRM (capa infrastructure)."""
 
 from __future__ import annotations
 
-from datetime import datetime
-
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.shared.infrastructure.persistence.base_model import (
+    AuditMixin,
     Base,
+    SoftDeleteMixin,
     TenantMixin,
     UUIDPKMixin,
 )
 
 
-class ClienteModel(UUIDPKMixin, TenantMixin, Base):
+class ClienteModel(UUIDPKMixin, TenantMixin, AuditMixin, SoftDeleteMixin, Base):
     __tablename__ = "clientes"
 
     codigo_cliente: Mapped[str] = mapped_column(String, nullable=False)
@@ -39,8 +35,8 @@ class ClienteModel(UUIDPKMixin, TenantMixin, Base):
     activo: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     notas: Mapped[str | None] = mapped_column(Text, nullable=True)
     origen: Mapped[str | None] = mapped_column(String, nullable=True)
-    creado_en: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
+    cuenta_cliente_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), nullable=True
     )
 
     __table_args__ = (
@@ -48,7 +44,7 @@ class ClienteModel(UUIDPKMixin, TenantMixin, Base):
     )
 
 
-class ClienteDireccionModel(UUIDPKMixin, TenantMixin, Base):
+class ClienteDireccionModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "cliente_direcciones"
 
     cliente_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
@@ -60,7 +56,7 @@ class ClienteDireccionModel(UUIDPKMixin, TenantMixin, Base):
     )
 
 
-class ClienteContactoModel(UUIDPKMixin, TenantMixin, Base):
+class ClienteContactoModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "cliente_contactos"
 
     cliente_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
@@ -73,7 +69,7 @@ class ClienteContactoModel(UUIDPKMixin, TenantMixin, Base):
     )
 
 
-class SegmentoModel(UUIDPKMixin, TenantMixin, Base):
+class SegmentoModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "segmentos"
 
     nombre: Mapped[str] = mapped_column(String, nullable=False)
@@ -81,7 +77,7 @@ class SegmentoModel(UUIDPKMixin, TenantMixin, Base):
     reglas: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
 
-class ClienteSegmentoModel(UUIDPKMixin, TenantMixin, Base):
+class ClienteSegmentoModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "cliente_segmentos"
 
     cliente_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)

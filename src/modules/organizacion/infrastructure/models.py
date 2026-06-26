@@ -10,13 +10,15 @@ from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.shared.infrastructure.persistence.base_model import (
+    AuditMixin,
     Base,
+    SoftDeleteMixin,
     TenantMixin,
     UUIDPKMixin,
 )
 
 
-class SucursalModel(UUIDPKMixin, TenantMixin, Base):
+class SucursalModel(UUIDPKMixin, TenantMixin, AuditMixin, SoftDeleteMixin, Base):
     __tablename__ = "sucursales"
 
     nombre: Mapped[str] = mapped_column(String, nullable=False)
@@ -30,7 +32,7 @@ class SucursalModel(UUIDPKMixin, TenantMixin, Base):
     configuracion: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
 
-class AlmacenModel(UUIDPKMixin, TenantMixin, Base):
+class AlmacenModel(UUIDPKMixin, TenantMixin, AuditMixin, SoftDeleteMixin, Base):
     __tablename__ = "almacenes"
 
     sucursal_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)

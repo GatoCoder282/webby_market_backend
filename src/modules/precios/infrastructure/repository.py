@@ -20,7 +20,7 @@ from src.shared.infrastructure.persistence.repository import SQLAlchemyRepositor
 def _lista(m: ListaDePreciosModel) -> ListaDePrecios:
     return ListaDePrecios(
         id=m.id, tenant_id=m.tenant_id, nombre=m.nombre, es_default=m.es_default,
-        moneda=m.moneda, activa=m.activa,
+        tipo_cliente=m.tipo_cliente, moneda=m.moneda, activa=m.activa,
     )
 
 
@@ -43,7 +43,8 @@ class PreciosRepositorySQLAlchemy(SQLAlchemyRepository, PreciosRepository):
     async def add_lista(self, lista: ListaDePrecios) -> None:
         self._session.add(ListaDePreciosModel(
             id=lista.id, tenant_id=lista.tenant_id, nombre=lista.nombre,
-            es_default=lista.es_default, moneda=lista.moneda, activa=lista.activa,
+            es_default=lista.es_default, tipo_cliente=lista.tipo_cliente,
+            moneda=lista.moneda, activa=lista.activa,
         ))
         await self._session.flush()
 
@@ -75,7 +76,8 @@ class PreciosRepositorySQLAlchemy(SQLAlchemyRepository, PreciosRepository):
     async def update_lista(self, lista: ListaDePrecios) -> None:
         await self._session.merge(ListaDePreciosModel(
             id=lista.id, tenant_id=lista.tenant_id, nombre=lista.nombre,
-            es_default=lista.es_default, moneda=lista.moneda, activa=lista.activa,
+            es_default=lista.es_default, tipo_cliente=lista.tipo_cliente,
+            moneda=lista.moneda, activa=lista.activa,
         ))
         await self._session.flush()
 

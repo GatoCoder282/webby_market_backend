@@ -31,6 +31,7 @@ from src.modules.catalogo.domain.entities import (
     TIPOS_PRODUCTO,
 )
 from src.modules.catalogo.domain.ports import FiltrosProducto
+from src.shared.application.ports.storage_service import StorageService
 from src.shared.domain.exceptions import (
     ConflictError,
     NotFoundError,
@@ -186,8 +187,35 @@ class ProductoUseCases:
 
 
 class ProductoImagenUseCases:
-    def __init__(self, uow: CatalogoUnitOfWork) -> None:
+    def __init__(
+        self, uow: CatalogoUnitOfWork, storage: StorageService | None = None
+    ) -> None:
         self._uow = uow
+        self._storage = storage
+
+    async def agregar_archivo(
+        self,
+        *,
+        tenant_id: UUID,
+        producto_id: UUID,
+        content: bytes,
+        filename: str,
+        alt_text: str | None = None,
+        es_principal: bool = False,
+    ) -> ImagenDTO:
+        """Sube el archivo al storage (Cloudinary) y persiste la URL pública."""
+        if self._storage is None:
+            raise ValidationError("Storage no configurado para subir imágenes.")
+        if not content:
+            raise ValidationError("El archivo de imagen está vacío.")
+        stored = await self._storage.upload(
+            content=content, filename=filename,
+            folder=f"webby/{tenant_id}/productos",
+        )
+        return await self.agregar(
+            tenant_id=tenant_id, producto_id=producto_id, url=stored.url,
+            alt_text=alt_text, es_principal=es_principal,
+        )
 
     async def agregar(
         self,

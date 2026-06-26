@@ -37,6 +37,7 @@ class Cliente(Entity):
     activo: bool = True
     notas: str | None = None
     origen: str | None = None
+    cuenta_cliente_id: UUID | None = None  # vínculo con la cuenta global (ecommerce)
     creado_en: datetime | None = None
 
     @property

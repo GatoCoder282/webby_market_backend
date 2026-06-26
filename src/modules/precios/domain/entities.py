@@ -15,6 +15,10 @@ class ListaDePrecios(Entity):
     tenant_id: UUID
     nombre: str
     es_default: bool = False
+    # Tipo de cliente al que aplica (publico | profesional | None). Sirve para que
+    # el admin identifique qué lista asignar manualmente (activación profesional).
+    # NO activa precios por sí solo: la asignación al cliente sigue siendo manual.
+    tipo_cliente: str | None = None
     moneda: str = "BOB"
     activa: bool = True
 

@@ -33,22 +33,54 @@ class Settings(BaseSettings):
 
     # ─── CORS ───
     cors_origins: str = "http://localhost:3000"
+    # Lista blanca de orígenes en producción (si está vacía, usa cors_origins).
+    allowed_origins: str | None = None
 
-    # ─── OAuth2 Google (Parte 3) ───
+    # ─── Frontend (enlaces en emails) ───
+    frontend_url: str = "http://localhost:3000"
+
+    # ─── OAuth2 Google (clientes web) ───
     google_client_id: str | None = None
     google_client_secret: str | None = None
+    google_redirect_uri: str | None = None
 
-    # ─── Servicios externos (Parte 3) ───
-    cloudinary_url: str | None = None
+    # ─── Cloudinary (storage de imágenes) ───
+    cloudinary_cloud_name: str | None = None
+    cloudinary_api_key: str | None = None
+    cloudinary_api_secret: str | None = None
+
+    # ─── Resend (email transaccional) ───
     resend_api_key: str | None = None
+    resend_from_email: str = "WEBBY <onboarding@resend.dev>"
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        fuente = self.allowed_origins if self.allowed_origins else self.cors_origins
+        return [o.strip() for o in fuente.split(",") if o.strip()]
 
     @property
     def is_production(self) -> bool:
         return self.environment.lower() == "production"
+
+    @property
+    def cloudinary_configurado(self) -> bool:
+        return bool(
+            self.cloudinary_cloud_name
+            and self.cloudinary_api_key
+            and self.cloudinary_api_secret
+        )
+
+    @property
+    def resend_configurado(self) -> bool:
+        return bool(self.resend_api_key)
+
+    @property
+    def google_oauth_configurado(self) -> bool:
+        return bool(
+            self.google_client_id
+            and self.google_client_secret
+            and self.google_redirect_uri
+        )
 
 
 @lru_cache

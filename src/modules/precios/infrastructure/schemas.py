@@ -15,12 +15,16 @@ NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 class CrearListaRequest(BaseModel):
     nombre: NonEmptyStr
     es_default: bool = False
+    # publico | profesional | None. Identifica a qué tipo de cliente apunta la lista
+    # (no activa precios por sí solo; la asignación al cliente sigue siendo manual).
+    tipo_cliente: str | None = None
     moneda: str = "BOB"
 
 
 class EditarListaRequest(BaseModel):
     nombre: str | None = None
     es_default: bool | None = None
+    tipo_cliente: str | None = None
     activa: bool | None = None
 
 
@@ -28,6 +32,7 @@ class ListaResponse(BaseModel):
     id: UUID
     nombre: str
     es_default: bool
+    tipo_cliente: str | None
     moneda: str
     activa: bool
 

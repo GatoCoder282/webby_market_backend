@@ -65,3 +65,40 @@ class JWTTokenService(TokenService):
 
     def hash_refresh_token(self, refresh_token: str) -> str:
         return hashlib.sha256(refresh_token.encode("utf-8")).hexdigest()
+
+    # ─── Cliente web (cuenta global): el token NO lleva tenant ───
+    def _encode_cliente_web(self, cuenta_id: UUID, token_type: str, minutes: int) -> str:
+        now = datetime.now(timezone.utc)
+        payload = {
+            "sub": str(cuenta_id),
+            "rol": "cliente_web",
+            "type": token_type,
+            "iat": int(now.timestamp()),
+            "exp": int((now + timedelta(minutes=minutes)).timestamp()),
+        }
+        return jwt.encode(payload, self._secret, algorithm=self._alg)
+
+    def _decode_cliente_web(self, token: str, expected_type: str) -> UUID:
+        try:
+            payload = jwt.decode(token, self._secret, algorithms=[self._alg])
+        except jwt.PyJWTError as exc:
+            raise AuthenticationError("Token inválido o expirado.") from exc
+        if payload.get("type") != expected_type or payload.get("rol") != "cliente_web":
+            raise AuthenticationError("Tipo de token inválido.")
+        try:
+            return UUID(payload["sub"])
+        except (KeyError, ValueError) as exc:
+            raise AuthenticationError("Token malformado.") from exc
+
+    def create_cliente_web_access(self, *, cuenta_id: UUID) -> str:
+        return self._encode_cliente_web(cuenta_id, "cw_access", self._access_minutes)
+
+    def create_cliente_web_refresh(self, *, cuenta_id: UUID) -> str:
+        # Refresh stateless de 30 días (no revocable en MVP; ver iteración).
+        return self._encode_cliente_web(cuenta_id, "cw_refresh", 60 * 24 * 30)
+
+    def decode_cliente_web_access(self, token: str) -> UUID:
+        return self._decode_cliente_web(token, "cw_access")
+
+    def decode_cliente_web_refresh(self, token: str) -> UUID:
+        return self._decode_cliente_web(token, "cw_refresh")

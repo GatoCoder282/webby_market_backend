@@ -127,7 +127,16 @@ async def historial_pedidos(
 
 
 @router.post(
-    "/clientes/{cliente_id}/lista-precios", status_code=status.HTTP_204_NO_CONTENT
+    "/clientes/{cliente_id}/lista-precios",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Activación MANUAL del precio profesional (u otra lista) para un cliente",
+    description=(
+        "Asigna una lista de precios a un cliente. Es el **paso de activación "
+        "manual** del precio profesional: declarar `cliente.tipo='profesional'` "
+        "NO activa precios por sí solo; recién cuando el admin revisa los datos "
+        "profesionales y asigna aquí la lista (la marcada con "
+        "`tipo_cliente='profesional'`), el cliente recibe esos precios. Solo admin."
+    ),
 )
 async def asignar_lista_precios(
     cliente_id: UUID,

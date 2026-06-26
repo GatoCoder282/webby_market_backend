@@ -16,19 +16,24 @@ from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.shared.infrastructure.persistence.base_model import (
+    AuditMixin,
     Base,
+    SoftDeleteMixin,
     TenantMixin,
     UUIDPKMixin,
 )
 
 
-class ListaDePreciosModel(UUIDPKMixin, TenantMixin, Base):
+class ListaDePreciosModel(UUIDPKMixin, TenantMixin, AuditMixin, SoftDeleteMixin, Base):
     __tablename__ = "listas_de_precios"
 
     nombre: Mapped[str] = mapped_column(String, nullable=False)
     es_default: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false"
     )
+    # Tipo de cliente al que aplica la lista (publico | profesional | null). Lo usa
+    # el admin para identificar qué lista asignar manualmente (activación profesional).
+    tipo_cliente: Mapped[str | None] = mapped_column(String, nullable=True)
     moneda: Mapped[str] = mapped_column(String, nullable=False, server_default="BOB")
     activa: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
 
@@ -37,7 +42,7 @@ class ListaDePreciosModel(UUIDPKMixin, TenantMixin, Base):
     )
 
 
-class PrecioModel(UUIDPKMixin, TenantMixin, Base):
+class PrecioModel(UUIDPKMixin, TenantMixin, AuditMixin, SoftDeleteMixin, Base):
     __tablename__ = "precios"
 
     producto_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
@@ -56,7 +61,7 @@ class PrecioModel(UUIDPKMixin, TenantMixin, Base):
     )
 
 
-class ClienteListaPreciosModel(UUIDPKMixin, TenantMixin, Base):
+class ClienteListaPreciosModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "cliente_listas_precios"
 
     cliente_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)

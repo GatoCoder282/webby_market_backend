@@ -70,3 +70,17 @@ class Sesion(Entity):
 
     def esta_vigente(self, ahora: datetime) -> bool:
         return not self.revocado and self.expira_en > ahora
+
+
+@dataclass(eq=False, kw_only=True)
+class PasswordResetToken(Entity):
+    """Token de recuperación de contraseña del staff (se guarda hasheado)."""
+
+    tenant_id: UUID
+    usuario_id: UUID
+    token_hash: str
+    expira_en: datetime
+    usado: bool = False
+
+    def es_valido(self, ahora: datetime) -> bool:
+        return not self.usado and self.expira_en > ahora

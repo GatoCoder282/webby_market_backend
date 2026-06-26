@@ -14,6 +14,7 @@ class ListaDePreciosDTO:
     id: UUID
     nombre: str
     es_default: bool
+    tipo_cliente: str | None
     moneda: str
     activa: bool
 
@@ -21,7 +22,7 @@ class ListaDePreciosDTO:
     def from_entity(cls, lista: ListaDePrecios) -> "ListaDePreciosDTO":
         return cls(
             id=lista.id, nombre=lista.nombre, es_default=lista.es_default,
-            moneda=lista.moneda, activa=lista.activa,
+            tipo_cliente=lista.tipo_cliente, moneda=lista.moneda, activa=lista.activa,
         )
 
 

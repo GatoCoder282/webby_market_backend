@@ -9,16 +9,24 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.modules.usuarios.domain.entities import Rol, Sesion, Usuario, UsuarioRol
+from src.modules.usuarios.domain.entities import (
+    PasswordResetToken,
+    Rol,
+    Sesion,
+    Usuario,
+    UsuarioRol,
+)
 from src.modules.usuarios.domain.ports import (
+    PasswordResetTokenRepository,
     RolRepository,
     SesionRepository,
     UsuarioRepository,
 )
 from src.modules.usuarios.infrastructure.models import (
+    PasswordResetTokenModel,
     RolModel,
     SesionModel,
     UsuarioModel,
@@ -158,6 +166,19 @@ class RolRepositorySQLAlchemy(SQLAlchemyRepository, RolRepository):
         )
         await self._session.flush()
 
+    async def reemplazar_roles_de_usuario(
+        self, usuario_id: UUID, rol_ids: list[UUID]
+    ) -> None:
+        stmt = delete(UsuarioRolModel).where(UsuarioRolModel.usuario_id == usuario_id)
+        if self._tenant_id is not None:
+            stmt = stmt.where(UsuarioRolModel.tenant_id == self._tenant_id)
+        await self._session.execute(stmt)
+        for rol_id in rol_ids:
+            self._session.add(UsuarioRolModel(
+                tenant_id=self._tenant_id, usuario_id=usuario_id, rol_id=rol_id,
+            ))
+        await self._session.flush()
+
     async def nombres_de_roles_de_usuario(self, usuario_id: UUID) -> list[str]:
         stmt = (
             select(RolModel.nombre)
@@ -219,3 +240,42 @@ class SesionRepositorySQLAlchemy(SQLAlchemyRepository, SesionRepository):
         if self._tenant_id is not None:
             stmt = stmt.where(SesionModel.tenant_id == self._tenant_id)
         await self._session.execute(stmt.values(revocado=True))
+
+
+class PasswordResetTokenRepositorySQLAlchemy(
+    SQLAlchemyRepository, PasswordResetTokenRepository
+):
+    async def add(self, token: PasswordResetToken) -> None:
+        self._session.add(
+            PasswordResetTokenModel(
+                id=token.id,
+                tenant_id=token.tenant_id,
+                usuario_id=token.usuario_id,
+                token_hash=token.token_hash,
+                expira_en=token.expira_en,
+                usado=token.usado,
+            )
+        )
+        await self._session.flush()
+
+    async def get_by_hash(self, token_hash: str) -> PasswordResetToken | None:
+        stmt = select(PasswordResetTokenModel).where(
+            PasswordResetTokenModel.token_hash == token_hash
+        )
+        if self._tenant_id is not None:
+            stmt = stmt.where(PasswordResetTokenModel.tenant_id == self._tenant_id)
+        m = (await self._session.execute(stmt)).scalar_one_or_none()
+        if m is None:
+            return None
+        return PasswordResetToken(
+            id=m.id, tenant_id=m.tenant_id, usuario_id=m.usuario_id,
+            token_hash=m.token_hash, expira_en=m.expira_en, usado=m.usado,
+        )
+
+    async def marcar_usado(self, token_id: UUID) -> None:
+        stmt = update(PasswordResetTokenModel).where(
+            PasswordResetTokenModel.id == token_id
+        )
+        if self._tenant_id is not None:
+            stmt = stmt.where(PasswordResetTokenModel.tenant_id == self._tenant_id)
+        await self._session.execute(stmt.values(usado=True))

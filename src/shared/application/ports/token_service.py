@@ -38,3 +38,20 @@ class TokenService(ABC):
     @abstractmethod
     def hash_refresh_token(self, refresh_token: str) -> str:
         """Hash determinístico (sha256) para almacenar/comparar en `sesiones`."""
+
+    # ─── Cliente web (e-commerce): cuenta GLOBAL, sin tenant en el token ───
+    @abstractmethod
+    def create_cliente_web_access(self, *, cuenta_id: UUID) -> str:
+        """Access JWT de un cliente web (sub=cuenta_id, rol=cliente_web, sin tenant)."""
+
+    @abstractmethod
+    def create_cliente_web_refresh(self, *, cuenta_id: UUID) -> str:
+        """Refresh JWT stateless del cliente web (más largo; no revocable en MVP)."""
+
+    @abstractmethod
+    def decode_cliente_web_access(self, token: str) -> UUID:
+        """Devuelve el cuenta_id o lanza AuthenticationError."""
+
+    @abstractmethod
+    def decode_cliente_web_refresh(self, token: str) -> UUID:
+        """Devuelve el cuenta_id o lanza AuthenticationError."""

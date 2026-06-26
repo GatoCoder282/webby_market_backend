@@ -15,6 +15,10 @@ from sqlalchemy.ext.asyncio import (
 
 from src.config.settings import settings
 
+# Importar el módulo de auditoría registra el listener `before_flush` que estampa
+# creado_por / actualizado_por en cada flush (no se usa nada de aquí directamente).
+from src.shared.infrastructure.persistence import audit  # noqa: F401
+
 # Nombre del GUC (parámetro de sesión) que leen las políticas RLS:
 #   USING (tenant_id = current_setting('app.current_tenant', true)::uuid)
 TENANT_GUC = "app.current_tenant"

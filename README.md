@@ -117,13 +117,54 @@ del tenant A **no** puede leer ni escribir datos del tenant B (ni adivinando IDs
 - La tabla `tenants` (registro raíz) no lleva RLS para permitir resolver el tenant por
   `slug` durante el login.
 
+## Producción (Neon + Render)
+
+Con `ENVIRONMENT=production` la app endurece su configuración automáticamente:
+
+- **Docs ocultas:** `/docs`, `/redoc` y `/openapi.json` quedan deshabilitados.
+- **CORS con lista blanca:** usa `ALLOWED_ORIGINS` (separados por coma). Si está vacío,
+  cae a `CORS_ORIGINS`.
+- **Rate limiting:** los endpoints de login (staff y cliente web) se limitan a
+  **5 intentos por IP por minuto** (slowapi). En dev/test está desactivado.
+
+### Base de datos (Neon)
+
+Neon es PostgreSQL serverless con **pgbouncer en modo transacción**. El tenant se fija
+con `set_config('app.current_tenant', ..., is_local => true)` **por transacción**, así
+que el GUC se descarta al cerrar la transacción y **no se filtra** cuando la conexión
+vuelve al pool — es seguro con pgbouncer transaccional. El rol de la app debe ser
+**NOSUPERUSER** para que aplique `FORCE ROW LEVEL SECURITY`.
+
+El `DATABASE_URL` de Neon usa SSL con **asyncpg** vía `?ssl=require` (no `?sslmode=`):
+
+```
+DATABASE_URL=postgresql+asyncpg://USER:PASS@ep-xxxx.sa-east-1.aws.neon.tech/webby?ssl=require
+```
+
+### Variables de entorno
+
+Ver [.env.example](.env.example) para la lista completa: `DATABASE_URL`, `JWT_*`,
+`ALLOWED_ORIGINS`, `FRONTEND_URL`, `CLOUDINARY_*`, `RESEND_*`, `GOOGLE_*`, `ENVIRONMENT`.
+Los servicios externos (Cloudinary, Resend, Google) son **opcionales**: si faltan las
+claves, el backend usa fallbacks (storage no-op, email por consola, OAuth deshabilitado),
+así que arranca sin configuración completa.
+
+### Deploy en Render
+
+1. Crear un **Web Service** apuntando al repo; runtime Python 3.12.
+2. Build: `poetry install --no-root`. Start: `poetry run uvicorn src.main:app --host 0.0.0.0 --port $PORT`.
+3. Cargar las variables de entorno (incluido `ENVIRONMENT=production` y el `DATABASE_URL` de Neon).
+4. Ejecutar las migraciones una vez: `poetry run alembic upgrade head` (y opcional `python -m scripts.seed`).
+
 ## Roadmap (3 partes)
 
-- **Parte 1 (esta):** núcleo tenant + usuarios + auth + RLS + catálogo stub + tests.
+- **Parte 1:** núcleo tenant + usuarios + auth + RLS + catálogo stub + tests.
 - **Parte 2:** catálogo completo, precios+inventario (movimientos append-only), CRM,
   pedidos/ventas con Unit of Work (Confirmar Venta), Strategy de precios, Builder WhatsApp.
-- **Parte 3:** OAuth2 Google (clientes web), Cloudinary + Resend, carritos e-commerce,
-  importación Excel, endurecimiento RLS/pooling, puntos/agente IA/CMS.
+- **Parte 3 (hecha):** auditoría en todas las tablas, matriz de roles, Cloudinary + Resend
+  reales (con fallback), módulo e-commerce (cuenta global + OAuth2 Google + carritos +
+  checkout), recuperación de contraseña, migraciones de módulos futuros (puntos/agente/CMS),
+  y endurecimiento para producción (Neon SSL, docs off, CORS allowlist, rate limiting).
 
 ## Documentación oficial (consultar siempre)
 

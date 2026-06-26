@@ -2,27 +2,26 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
     Boolean,
     Computed,
-    DateTime,
     Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
-    func,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.shared.infrastructure.persistence.base_model import (
+    AuditMixin,
     Base,
+    SoftDeleteMixin,
     TenantMixin,
     UUIDPKMixin,
 )
@@ -35,7 +34,7 @@ _TSVECTOR_EXPR = (
 )
 
 
-class CategoriaModel(UUIDPKMixin, TenantMixin, Base):
+class CategoriaModel(UUIDPKMixin, TenantMixin, AuditMixin, SoftDeleteMixin, Base):
     __tablename__ = "categorias"
 
     nombre: Mapped[str] = mapped_column(String, nullable=False)
@@ -51,7 +50,7 @@ class CategoriaModel(UUIDPKMixin, TenantMixin, Base):
     )
 
 
-class MarcaModel(UUIDPKMixin, TenantMixin, Base):
+class MarcaModel(UUIDPKMixin, TenantMixin, AuditMixin, SoftDeleteMixin, Base):
     __tablename__ = "marcas"
 
     nombre: Mapped[str] = mapped_column(String, nullable=False)
@@ -64,7 +63,7 @@ class MarcaModel(UUIDPKMixin, TenantMixin, Base):
     )
 
 
-class ProductoModel(UUIDPKMixin, TenantMixin, Base):
+class ProductoModel(UUIDPKMixin, TenantMixin, AuditMixin, SoftDeleteMixin, Base):
     __tablename__ = "productos"
 
     sku: Mapped[str] = mapped_column(String, nullable=False)
@@ -88,12 +87,6 @@ class ProductoModel(UUIDPKMixin, TenantMixin, Base):
     search_vector: Mapped[str | None] = mapped_column(
         TSVECTOR, Computed(_TSVECTOR_EXPR, persisted=True), nullable=True
     )
-    creado_en: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
-    actualizado_en: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True, onupdate=func.now()
-    )
 
     __table_args__ = (
         UniqueConstraint("tenant_id", "sku", name="uq_productos_tenant_sku"),
@@ -101,7 +94,7 @@ class ProductoModel(UUIDPKMixin, TenantMixin, Base):
     )
 
 
-class ProductoVarianteModel(UUIDPKMixin, TenantMixin, Base):
+class ProductoVarianteModel(UUIDPKMixin, TenantMixin, AuditMixin, SoftDeleteMixin, Base):
     __tablename__ = "producto_variantes"
 
     producto_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
@@ -116,7 +109,7 @@ class ProductoVarianteModel(UUIDPKMixin, TenantMixin, Base):
     )
 
 
-class ProductoImagenModel(UUIDPKMixin, TenantMixin, Base):
+class ProductoImagenModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "producto_imagenes"
 
     producto_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
@@ -128,7 +121,7 @@ class ProductoImagenModel(UUIDPKMixin, TenantMixin, Base):
     alt_text: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
-class ProductoRelacionModel(UUIDPKMixin, TenantMixin, Base):
+class ProductoRelacionModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "producto_relaciones"
 
     producto_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
@@ -139,7 +132,7 @@ class ProductoRelacionModel(UUIDPKMixin, TenantMixin, Base):
     orden: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 
 
-class EtiquetaModel(UUIDPKMixin, TenantMixin, Base):
+class EtiquetaModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "etiquetas"
 
     nombre: Mapped[str] = mapped_column(String, nullable=False)
@@ -150,7 +143,7 @@ class EtiquetaModel(UUIDPKMixin, TenantMixin, Base):
     )
 
 
-class ProductoEtiquetaModel(UUIDPKMixin, TenantMixin, Base):
+class ProductoEtiquetaModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "producto_etiquetas"
 
     producto_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)

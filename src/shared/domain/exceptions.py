@@ -45,3 +45,9 @@ class AuthorizationError(DomainError):
     """El usuario no tiene permisos para esta acción."""
 
     code = "authorization_error"
+
+
+class StorageError(DomainError):
+    """Fallo al subir/eliminar un archivo en el almacenamiento externo (Cloudinary)."""
+
+    code = "storage_error"

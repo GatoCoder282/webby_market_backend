@@ -55,7 +55,7 @@ def _cliente(m: ClienteModel) -> Cliente:
         nombre=m.nombre, apellido=m.apellido, razon_social=m.razon_social, email=m.email,
         telefono=m.telefono, whatsapp=m.whatsapp, nit_ci=m.nit_ci, profesion=m.profesion,
         titulo=m.titulo, activo=m.activo, notas=m.notas, origen=m.origen,
-        creado_en=m.creado_en,
+        cuenta_cliente_id=m.cuenta_cliente_id, creado_en=m.creado_en,
     )
 
 
@@ -73,6 +73,7 @@ class ClienteRepositorySQLAlchemy(SQLAlchemyRepository, ClienteRepository):
             email=cliente.email, telefono=cliente.telefono, whatsapp=cliente.whatsapp,
             nit_ci=cliente.nit_ci, profesion=cliente.profesion, titulo=cliente.titulo,
             activo=cliente.activo, notas=cliente.notas, origen=cliente.origen,
+            cuenta_cliente_id=cliente.cuenta_cliente_id,
         ))
         await self._session.flush()
 
@@ -86,6 +87,15 @@ class ClienteRepositorySQLAlchemy(SQLAlchemyRepository, ClienteRepository):
         m = (await self._session.execute(stmt)).scalars().first()
         return _cliente(m) if m is not None else None
 
+    async def get_by_cuenta(self, cuenta_cliente_id: UUID) -> Cliente | None:
+        stmt = self._scope(
+            select(ClienteModel).where(
+                ClienteModel.cuenta_cliente_id == cuenta_cliente_id
+            )
+        )
+        m = (await self._session.execute(stmt)).scalars().first()
+        return _cliente(m) if m is not None else None
+
     async def update(self, cliente: Cliente) -> None:
         await self._session.merge(ClienteModel(
             id=cliente.id, tenant_id=cliente.tenant_id,
@@ -94,7 +104,7 @@ class ClienteRepositorySQLAlchemy(SQLAlchemyRepository, ClienteRepository):
             email=cliente.email, telefono=cliente.telefono, whatsapp=cliente.whatsapp,
             nit_ci=cliente.nit_ci, profesion=cliente.profesion, titulo=cliente.titulo,
             activo=cliente.activo, notas=cliente.notas, origen=cliente.origen,
-            creado_en=cliente.creado_en,
+            cuenta_cliente_id=cliente.cuenta_cliente_id, creado_en=cliente.creado_en,
         ))
         await self._session.flush()
 

@@ -1,36 +1,34 @@
 """Modelos SQLAlchemy del módulo pedidos (capa infrastructure).
 
 Incluye un `ecommerce_config` mínimo (whatsapp_numero) que pedidos necesita para
-el Builder de WhatsApp. En Parte 3 el módulo e-commerce será dueño de esa tabla.
+el Builder de WhatsApp. En Parte 3 el módulo e-commerce lo amplía.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
     Boolean,
-    DateTime,
     Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
-    func,
 )
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.shared.infrastructure.persistence.base_model import (
+    AuditMixin,
     Base,
     TenantMixin,
     UUIDPKMixin,
 )
 
 
-class PedidoModel(UUIDPKMixin, TenantMixin, Base):
+class PedidoModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "pedidos"
 
     numero_pedido: Mapped[str] = mapped_column(String, nullable=False)
@@ -56,19 +54,13 @@ class PedidoModel(UUIDPKMixin, TenantMixin, Base):
     usuario_vendedor_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True), nullable=True
     )
-    creado_en: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
-    actualizado_en: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True, onupdate=func.now()
-    )
 
     __table_args__ = (
         UniqueConstraint("tenant_id", "numero_pedido", name="uq_pedidos_tenant_numero"),
     )
 
 
-class PedidoItemModel(UUIDPKMixin, TenantMixin, Base):
+class PedidoItemModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "pedido_items"
 
     pedido_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
@@ -83,7 +75,7 @@ class PedidoItemModel(UUIDPKMixin, TenantMixin, Base):
     subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
 
 
-class PedidoEstadoHistorialModel(UUIDPKMixin, TenantMixin, Base):
+class PedidoEstadoHistorialModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "pedido_estados_historial"
 
     pedido_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
@@ -91,12 +83,9 @@ class PedidoEstadoHistorialModel(UUIDPKMixin, TenantMixin, Base):
     estado_nuevo: Mapped[str] = mapped_column(String, nullable=False)
     usuario_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
     notas: Mapped[str | None] = mapped_column(String, nullable=True)
-    creado_en: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
 
 
-class EcommerceConfigModel(UUIDPKMixin, TenantMixin, Base):
+class EcommerceConfigModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "ecommerce_config"
 
     whatsapp_numero: Mapped[str | None] = mapped_column(String, nullable=True)

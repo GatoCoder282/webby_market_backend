@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 
 from src.modules.catalogo.application.dtos import ProductoDetalleDTO, ProductoDTO
 from src.modules.catalogo.domain.ports import FiltrosProducto
 from src.modules.catalogo.infrastructure.schemas import (
-    AgregarImagenRequest,
     AgregarRelacionRequest,
     AgregarVarianteRequest,
     CategoriaResponse,
@@ -129,15 +128,24 @@ async def toggle_producto(
     "/productos/{producto_id}/imagenes",
     response_model=ImagenResponse,
     status_code=status.HTTP_201_CREATED,
+    summary="Sube una imagen del producto (multipart) y la guarda en Cloudinary",
 )
 async def agregar_imagen(
     producto_id: UUID,
-    payload: AgregarImagenRequest,
+    archivo: UploadFile = File(...),
+    alt_text: str | None = Form(None),
+    es_principal: bool = Form(False),
     principal: Principal = Depends(require_staff),
     uc=Depends(get_producto_imagen_use_cases),
 ) -> ImagenResponse:
-    dto = await uc.agregar(
-        tenant_id=principal.tenant_id, producto_id=producto_id, **payload.model_dump()
+    contenido = await archivo.read()
+    dto = await uc.agregar_archivo(
+        tenant_id=principal.tenant_id,
+        producto_id=producto_id,
+        content=contenido,
+        filename=archivo.filename or "imagen",
+        alt_text=alt_text,
+        es_principal=es_principal,
     )
     return ImagenResponse(**dto.__dict__)
 

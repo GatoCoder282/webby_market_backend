@@ -9,19 +9,21 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, String, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.shared.infrastructure.persistence.base_model import (
+    AuditMixin,
     Base,
+    SoftDeleteMixin,
     TenantMixin,
     UUIDPKMixin,
 )
 
 
-class UsuarioModel(UUIDPKMixin, TenantMixin, Base):
+class UsuarioModel(UUIDPKMixin, TenantMixin, AuditMixin, SoftDeleteMixin, Base):
     __tablename__ = "usuarios"
 
     email: Mapped[str] = mapped_column(String, nullable=False)
@@ -35,17 +37,13 @@ class UsuarioModel(UUIDPKMixin, TenantMixin, Base):
     ultimo_login: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    creado_por: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
-    creado_en: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
 
     __table_args__ = (
         UniqueConstraint("tenant_id", "email", name="uq_usuarios_tenant_email"),
     )
 
 
-class RolModel(UUIDPKMixin, TenantMixin, Base):
+class RolModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "roles"
 
     nombre: Mapped[str] = mapped_column(String, nullable=False)
@@ -59,7 +57,7 @@ class RolModel(UUIDPKMixin, TenantMixin, Base):
     )
 
 
-class UsuarioRolModel(UUIDPKMixin, TenantMixin, Base):
+class UsuarioRolModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "usuario_roles"
 
     usuario_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
@@ -67,7 +65,7 @@ class UsuarioRolModel(UUIDPKMixin, TenantMixin, Base):
     sucursal_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
 
 
-class SesionModel(UUIDPKMixin, TenantMixin, Base):
+class SesionModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
     __tablename__ = "sesiones"
 
     usuario_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
@@ -78,6 +76,12 @@ class SesionModel(UUIDPKMixin, TenantMixin, Base):
     revocado: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false"
     )
-    creado_en: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
+
+
+class PasswordResetTokenModel(UUIDPKMixin, TenantMixin, AuditMixin, Base):
+    __tablename__ = "password_reset_tokens"
+
+    usuario_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    expira_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    usado: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, File, UploadFile, status
 from src.modules.crm.infrastructure.schemas import (
     AsignarListaRequest,
     AsignarSegmentoRequest,
+    ClienteDetalleResponse,
     ClienteResponse,
     ContactoRequest,
     ContactoResponse,
@@ -83,14 +84,14 @@ async def importar_clientes_excel(
     )
 
 
-@router.get("/clientes/{cliente_id}", response_model=ClienteResponse)
+@router.get("/clientes/{cliente_id}", response_model=ClienteDetalleResponse)
 async def obtener_cliente(
     cliente_id: UUID,
     principal: Principal = Depends(require_staff),
     uc=Depends(get_obtener_cliente_use_case),
-) -> ClienteResponse:
+) -> ClienteDetalleResponse:
     dto = await uc.execute(tenant_id=principal.tenant_id, cliente_id=cliente_id)
-    return ClienteResponse(**dto.__dict__)
+    return ClienteDetalleResponse(**dto.__dict__)
 
 
 @router.put("/clientes/{cliente_id}", response_model=ClienteResponse)

@@ -1,0 +1,584 @@
+    // ════════════════════════════════════════════════════════════════════════════
+// PIEL RADIANTE BO — Modelo de Datos Multi-tenant
+// SaaS: E-Commerce + CRM + POS + CMS + Kiosko + Agente IA
+// Estrategia multi-tenant: Row-Level Security (RLS) con tenant_id
+// v0.1 — Borrador para refinamiento
+// ════════════════════════════════════════════════════════════════════════════
+
+Project piel_radiante_bo {
+  database_type: 'PostgreSQL'
+  note: 'Plataforma SaaS multi-tenant para PYMES bolivianas. Módulos: E-Commerce, CRM, POS, CMS, Kiosko, Agente IA (WhatsApp).'
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// NÚCLEO MULTI-TENANT
+// ────────────────────────────────────────────────────────────────────────────
+
+Table tenants {
+  id uuid [pk, default: `gen_random_uuid()`]
+  nombre varchar [not null]
+  slug varchar [unique, not null, note: 'ej: piel-radiante-bo']
+  plan varchar [not null, default: 'free', note: 'free | starter | pro | enterprise']
+  estado varchar [not null, default: 'trial', note: 'activo | suspendido | trial | cancelado']
+  configuracion jsonb [note: 'zona horaria, moneda, idioma']
+  fecha_vencimiento_plan timestamp
+  creado_en timestamp [not null, default: `now()`]
+  actualizado_en timestamp
+
+  Note: 'Cada empresa cliente del SaaS. Raíz de todo el aislamiento multi-tenant.'
+}
+
+Table tenant_modulos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  modulo varchar [not null, note: 'ecommerce | crm | pos | cms | kiosko | agente']
+  activo boolean [not null, default: true]
+  fecha_activacion timestamp [not null, default: `now()`]
+  configuracion jsonb [note: 'config específica del módulo']
+
+  indexes {
+    (tenant_id, modulo) [unique]
+  }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// USUARIOS Y ACCESO (staff interno)
+// ────────────────────────────────────────────────────────────────────────────
+
+Table usuarios {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  email varchar [not null]
+  password_hash varchar [not null]
+  nombre varchar [not null]
+  apellido varchar
+  activo boolean [not null, default: true]
+  must_change_password boolean [not null, default: false]
+  ultimo_login timestamp
+  creado_por uuid [ref: > usuarios.id]
+  creado_en timestamp [not null, default: `now()`]
+
+  indexes {
+    (tenant_id, email) [unique]
+  }
+
+  Note: 'Usuarios internos (staff). Separados de clientes finales.'
+}
+
+Table roles {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  nombre varchar [not null, note: 'admin | vendedor | cajero | supervisor']
+  es_sistema boolean [not null, default: false, note: 'roles base por defecto, no editables']
+  permisos jsonb [not null, default: '{}']
+
+  indexes {
+    (tenant_id, nombre) [unique]
+  }
+}
+
+Table usuario_roles {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  usuario_id uuid [not null, ref: > usuarios.id]
+  rol_id uuid [not null, ref: > roles.id]
+  sucursal_id uuid [ref: > sucursales.id, note: 'opcional: rol limitado a una sucursal']
+}
+
+Table sesiones {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  usuario_id uuid [not null, ref: > usuarios.id]
+  refresh_token_hash varchar [not null]
+  ip varchar
+  user_agent varchar
+  expira_en timestamp [not null]
+  revocado boolean [not null, default: false]
+  creado_en timestamp [not null, default: `now()`]
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// ESTRUCTURA ORGANIZACIONAL
+// ────────────────────────────────────────────────────────────────────────────
+
+Table sucursales {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  nombre varchar [not null]
+  direccion varchar
+  ciudad varchar
+  telefono varchar
+  activa boolean [not null, default: true]
+  es_principal boolean [not null, default: false]
+  configuracion jsonb [note: 'impresora fiscal, caja, etc.']
+}
+
+Table almacenes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  sucursal_id uuid [not null, ref: > sucursales.id]
+  nombre varchar [not null]
+  descripcion varchar
+  activo boolean [not null, default: true]
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// CATÁLOGO DE PRODUCTOS
+// ────────────────────────────────────────────────────────────────────────────
+
+Table categorias {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  nombre varchar [not null]
+  slug varchar [not null]
+  parent_id uuid [ref: > categorias.id, note: 'self-reference para jerarquía']
+  descripcion varchar
+  imagen_url varchar
+  orden int [default: 0]
+  activa boolean [not null, default: true]
+
+  indexes {
+    (tenant_id, slug) [unique]
+  }
+}
+
+Table marcas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  nombre varchar [not null]
+  slug varchar [not null]
+  logo_url varchar
+  activa boolean [not null, default: true]
+
+  indexes {
+    (tenant_id, slug) [unique]
+  }
+}
+
+Table productos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  sku varchar [not null]
+  nombre varchar [not null]
+  slug varchar [not null]
+  descripcion text
+  descripcion_corta varchar
+  categoria_id uuid [ref: > categorias.id]
+  marca_id uuid [ref: > marcas.id]
+  tipo varchar [not null, default: 'simple', note: 'simple | variable | servicio']
+  activo boolean [not null, default: true]
+  destacado boolean [not null, default: false]
+  es_digital boolean [not null, default: false]
+  peso decimal
+  dimensiones jsonb
+  metadatos_seo jsonb
+  creado_en timestamp [not null, default: `now()`]
+  actualizado_en timestamp
+
+  indexes {
+    (tenant_id, sku) [unique]
+    (tenant_id, slug) [unique]
+  }
+}
+
+Table producto_imagenes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  producto_id uuid [not null, ref: > productos.id]
+  url varchar [not null]
+  orden int [default: 0]
+  es_principal boolean [not null, default: false]
+  alt_text varchar
+}
+
+Table producto_atributos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  nombre varchar [not null, note: 'ej: Tamaño, Color']
+  valores jsonb [not null, note: '["50ml","100ml"]']
+}
+
+Table producto_variantes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  producto_id uuid [not null, ref: > productos.id]
+  sku_variante varchar [not null]
+  atributos jsonb [not null, note: '{"Tamaño":"50ml"}']
+  activa boolean [not null, default: true]
+
+  indexes {
+    (tenant_id, sku_variante) [unique]
+  }
+}
+
+Table producto_relaciones {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  producto_id uuid [not null, ref: > productos.id]
+  producto_relacionado_id uuid [not null, ref: > productos.id]
+  tipo varchar [not null, note: 'combina_con | similar | accesorio']
+  orden int [default: 0]
+}
+
+Table etiquetas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  nombre varchar [not null]
+  slug varchar [not null]
+
+  indexes {
+    (tenant_id, slug) [unique]
+  }
+}
+
+Table producto_etiquetas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  producto_id uuid [not null, ref: > productos.id]
+  etiqueta_id uuid [not null, ref: > etiquetas.id]
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// PRECIOS E INVENTARIO
+// ────────────────────────────────────────────────────────────────────────────
+
+Table listas_de_precios {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  nombre varchar [not null, note: 'Precio Público | Precio Profesional | Mayorista']
+  es_default boolean [not null, default: false]
+  moneda varchar [not null, default: 'BOB']
+  activa boolean [not null, default: true]
+}
+
+Table precios {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  producto_id uuid [not null, ref: > productos.id]
+  variante_id uuid [ref: > producto_variantes.id]
+  lista_precios_id uuid [not null, ref: > listas_de_precios.id]
+  precio decimal [not null]
+  precio_comparacion decimal [note: 'para mostrar tachado']
+  activo boolean [not null, default: true]
+  valido_desde timestamp
+  valido_hasta timestamp
+}
+
+Table inventario {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  producto_id uuid [not null, ref: > productos.id]
+  variante_id uuid [ref: > producto_variantes.id]
+  almacen_id uuid [not null, ref: > almacenes.id]
+  stock_actual int [not null, default: 0]
+  stock_reservado int [not null, default: 0]
+  stock_minimo int [default: 0, note: 'umbral de alerta']
+  stock_maximo int
+
+  indexes {
+    (tenant_id, producto_id, variante_id, almacen_id) [unique]
+  }
+}
+
+Table movimientos_inventario {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  producto_id uuid [not null, ref: > productos.id]
+  variante_id uuid [ref: > producto_variantes.id]
+  almacen_id uuid [not null, ref: > almacenes.id]
+  tipo varchar [not null, note: 'entrada | salida | ajuste | reserva | liberacion']
+  cantidad int [not null]
+  stock_anterior int [not null]
+  stock_nuevo int [not null]
+  referencia_tipo varchar [note: 'pedido | venta | ajuste_manual | importacion']
+  referencia_id uuid
+  motivo varchar
+  usuario_id uuid [ref: > usuarios.id]
+  creado_en timestamp [not null, default: `now()`]
+
+  Note: 'Auditoría completa e inmutable de cada cambio de stock.'
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// CLIENTES (CRM)
+// ────────────────────────────────────────────────────────────────────────────
+
+Table clientes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  codigo_cliente varchar [not null, note: 'ej: CLI-00001']
+  tipo varchar [not null, default: 'publico', note: 'publico | profesional | empresa']
+  nombre varchar [not null]
+  apellido varchar
+  razon_social varchar
+  email varchar
+  telefono varchar
+  whatsapp varchar
+  nit_ci varchar
+  profesion varchar
+  titulo varchar
+  activo boolean [not null, default: true]
+  notas text
+  origen varchar [note: 'web | presencial | importacion | agente']
+  creado_en timestamp [not null, default: `now()`]
+
+  indexes {
+    (tenant_id, codigo_cliente) [unique]
+  }
+}
+
+Table cliente_listas_precios {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  cliente_id uuid [not null, ref: > clientes.id]
+  lista_precios_id uuid [not null, ref: > listas_de_precios.id]
+}
+
+Table cliente_direcciones {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  cliente_id uuid [not null, ref: > clientes.id]
+  nombre varchar [note: 'Casa | Trabajo']
+  direccion_completa varchar [not null]
+  ciudad varchar
+  es_principal boolean [not null, default: false]
+}
+
+Table cliente_contactos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  cliente_id uuid [not null, ref: > clientes.id]
+  nombre varchar [not null]
+  cargo varchar
+  email varchar
+  telefono varchar
+  es_principal boolean [not null, default: false]
+
+  Note: 'Para cuentas empresa con múltiples contactos.'
+}
+
+Table segmentos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  nombre varchar [not null]
+  descripcion varchar
+  reglas jsonb [note: 'segmentación automática futura']
+}
+
+Table cliente_segmentos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  cliente_id uuid [not null, ref: > clientes.id]
+  segmento_id uuid [not null, ref: > segmentos.id]
+  asignado_manualmente boolean [not null, default: true]
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// PEDIDOS Y VENTAS
+// ────────────────────────────────────────────────────────────────────────────
+
+Table pedidos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  numero_pedido varchar [not null, note: 'ej: PED-2025-00001']
+  cliente_id uuid [ref: > clientes.id]
+  sucursal_id uuid [ref: > sucursales.id]
+  canal varchar [not null, note: 'ecommerce | presencial | whatsapp | pos | kiosko | agente']
+  estado varchar [not null, default: 'nuevo', note: 'borrador|nuevo|en_coordinacion|confirmado|en_preparacion|enviado|entregado|cancelado']
+  lista_precios_id uuid [ref: > listas_de_precios.id]
+  subtotal decimal [not null, default: 0]
+  descuento_total decimal [not null, default: 0]
+  total decimal [not null, default: 0]
+  moneda varchar [not null, default: 'BOB']
+  notas_cliente text
+  notas_internas text
+  usuario_vendedor_id uuid [ref: > usuarios.id]
+  creado_en timestamp [not null, default: `now()`]
+  actualizado_en timestamp
+
+  indexes {
+    (tenant_id, numero_pedido) [unique]
+  }
+}
+
+Table pedido_items {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  pedido_id uuid [not null, ref: > pedidos.id]
+  producto_id uuid [not null, ref: > productos.id]
+  variante_id uuid [ref: > producto_variantes.id]
+  nombre_snapshot varchar [not null, note: 'nombre del producto al momento de la venta']
+  precio_snapshot decimal [not null]
+  cantidad int [not null]
+  descuento decimal [not null, default: 0]
+  subtotal decimal [not null]
+}
+
+Table pedido_estados_historial {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  pedido_id uuid [not null, ref: > pedidos.id]
+  estado_anterior varchar
+  estado_nuevo varchar [not null]
+  usuario_id uuid [ref: > usuarios.id]
+  notas varchar
+  creado_en timestamp [not null, default: `now()`]
+}
+
+Table descuentos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  nombre varchar [not null]
+  tipo varchar [not null, note: 'porcentaje | monto_fijo']
+  valor decimal [not null]
+  aplica_a varchar [not null, note: 'pedido | producto | categoria']
+  condiciones jsonb
+  activo boolean [not null, default: true]
+  valido_desde timestamp
+  valido_hasta timestamp
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// PROGRAMA DE PUNTOS
+// ────────────────────────────────────────────────────────────────────────────
+
+Table puntos_config {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  puntos_por_boliviano decimal [not null, default: 0.1, note: 'ej: 1 punto cada Bs. 10']
+  valor_punto_en_bolivianos decimal [not null, default: 0.1]
+  activo boolean [not null, default: false]
+}
+
+Table puntos_cliente {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  cliente_id uuid [not null, ref: > clientes.id]
+  saldo_actual int [not null, default: 0]
+
+  indexes {
+    (tenant_id, cliente_id) [unique]
+  }
+}
+
+Table puntos_movimientos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  cliente_id uuid [not null, ref: > clientes.id]
+  tipo varchar [not null, note: 'ganancia | canje | expiracion | ajuste']
+  puntos int [not null]
+  referencia_tipo varchar [note: 'pedido | manual']
+  referencia_id uuid
+  descripcion varchar
+  creado_en timestamp [not null, default: `now()`]
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// E-COMMERCE (módulo storefront)
+// ────────────────────────────────────────────────────────────────────────────
+
+Table ecommerce_config {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  dominio_custom varchar
+  tema varchar
+  colores jsonb
+  logo_url varchar
+  banner_url varchar
+  whatsapp_numero varchar
+  whatsapp_mensaje_pedido_template text
+  whatsapp_mensaje_consulta_template text
+  metadatos_seo jsonb
+  activa boolean [not null, default: true]
+
+  indexes {
+    tenant_id [unique]
+  }
+}
+
+Table ecommerce_paginas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  titulo varchar [not null]
+  slug varchar [not null]
+  contenido_html text
+  activa boolean [not null, default: true]
+  orden_menu int [default: 0]
+
+  indexes {
+    (tenant_id, slug) [unique]
+  }
+
+  Note: 'CMS básico para páginas estáticas (Nosotros, Términos, etc).'
+}
+
+Table cuentas_clientes_web {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  cliente_id uuid [not null, ref: > clientes.id]
+  email varchar [not null]
+  password_hash varchar
+  verificado boolean [not null, default: false]
+  activo boolean [not null, default: true]
+  ultimo_login timestamp
+  proveedor_oauth varchar [note: 'google | facebook | null']
+  oauth_id varchar
+
+  indexes {
+    (tenant_id, email) [unique]
+  }
+
+  Note: 'Cuentas de acceso al storefront. Separado de clientes (un cliente puede existir sin cuenta web).'
+}
+
+Table carritos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  cuenta_cliente_id uuid [ref: > cuentas_clientes_web.id, note: 'nullable para anónimos']
+  session_id varchar
+  items jsonb [not null, default: '[]']
+  creado_en timestamp [not null, default: `now()`]
+  actualizado_en timestamp
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// AGENTE IA (interoperabilidad WhatsApp)
+// ────────────────────────────────────────────────────────────────────────────
+
+Table agente_config {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  numero_whatsapp varchar
+  activo boolean [not null, default: false]
+  modelo_ia varchar
+  instrucciones_sistema text
+  puede_crear_pedidos boolean [not null, default: true]
+  puede_modificar_catalogo boolean [not null, default: false]
+  puede_consultar_stock boolean [not null, default: true]
+  webhook_url varchar
+
+  indexes {
+    tenant_id [unique]
+  }
+}
+
+Table agente_conversaciones {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  numero_cliente varchar [not null]
+  cliente_id uuid [ref: > clientes.id, note: 'se resuelve durante la conversación']
+  canal varchar [not null, default: 'whatsapp', note: 'whatsapp | web']
+  estado varchar [not null, default: 'activa', note: 'activa | cerrada']
+  contexto jsonb
+  creado_en timestamp [not null, default: `now()`]
+}
+
+Table agente_mensajes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tenant_id uuid [not null, ref: > tenants.id]
+  conversacion_id uuid [not null, ref: > agente_conversaciones.id]
+  rol varchar [not null, note: 'usuario | agente | sistema']
+  contenido text [not null]
+  metadata jsonb
+  creado_en timestamp [not null, default: `now()`]
+}

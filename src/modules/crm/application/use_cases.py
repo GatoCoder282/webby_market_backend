@@ -12,6 +12,7 @@ import io
 
 from src.modules.crm.application.dtos import (
     ClienteDTO,
+    ClienteDetalleDTO,
     ContactoDTO,
     DireccionDTO,
     ImportResultDTO,
@@ -77,13 +78,14 @@ class ObtenerClienteUseCase:
     def __init__(self, uow: CrmUnitOfWork) -> None:
         self._uow = uow
 
-    async def execute(self, *, tenant_id: UUID, cliente_id: UUID) -> ClienteDTO:
+    async def execute(self, *, tenant_id: UUID, cliente_id: UUID) -> ClienteDetalleDTO:
         async with self._uow as uow:
             await uow.set_tenant(tenant_id)
             cliente = await uow.clientes.get_by_id(cliente_id)
             if cliente is None:
                 raise NotFoundError("Cliente no encontrado.")
-            return ClienteDTO.from_entity(cliente)
+            lista_precios_id = await uow.precios.get_lista_asignada(cliente_id)
+            return ClienteDetalleDTO.from_entity(cliente, lista_precios_id)
 
 
 class ListarClientesUseCase:

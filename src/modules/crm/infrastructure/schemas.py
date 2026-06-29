@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -34,6 +35,28 @@ class ClienteResponse(BaseModel):
     email: str | None
     telefono: str | None
     activo: bool
+
+
+class ClienteDetalleResponse(BaseModel):
+    """Detalle completo + estado de precio profesional (`lista_precios_id`)."""
+
+    id: UUID
+    codigo_cliente: str
+    tipo: str
+    nombre: str
+    apellido: str | None
+    razon_social: str | None
+    email: str | None
+    telefono: str | None
+    whatsapp: str | None
+    nit_ci: str | None
+    profesion: str | None
+    titulo: str | None
+    notas: str | None
+    origen: str | None
+    activo: bool
+    creado_en: datetime | None
+    lista_precios_id: UUID | None
 
 
 class AsignarListaRequest(BaseModel):

@@ -25,9 +25,7 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 
-#contexto
-context/
-scripts/
+
 
 
 # ─── IDE / OS ───

@@ -79,6 +79,25 @@ async def listar_productos(
     return [_producto_resp(p) for p in productos]
 
 
+@router.get("/admin/productos", response_model=list[ProductoResponse])
+async def listar_productos_admin(
+    principal: Principal = Depends(require_staff),
+    q: str | None = Query(None, description="Búsqueda full-text"),
+    categoria_id: UUID | None = None,
+    tipo: str | None = None,
+    limit: int = 200,
+    offset: int = 0,
+    uc=Depends(get_producto_use_cases),
+) -> list[ProductoResponse]:
+    """Listado para staff (dashboard): incluye productos inactivos."""
+    filtros = FiltrosProducto(
+        categoria_id=categoria_id, tipo=tipo, solo_activos=False,
+        busqueda=q, limit=limit, offset=offset,
+    )
+    productos = await uc.listar(tenant_id=principal.tenant_id, filtros=filtros)
+    return [_producto_resp(p) for p in productos]
+
+
 @router.get("/productos/{slug}", response_model=ProductoDetalleResponse)
 async def obtener_producto(
     slug: str,
